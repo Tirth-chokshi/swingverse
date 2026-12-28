@@ -76,6 +76,12 @@ export const places = [
   ['Columbus Circle',2065,-775,'sight',3]
 ]
 
+// Untimed sightseeing, using the same names and coordinates as the map.
+export const tours = [
+  {id:'squares',name:'Downtown greens',stops:['Madison Square Park','Union Square','Washington Square Park']},
+  {id:'north',name:'North to the park',stops:['Grand Central','Columbus Circle','Central Park']}
+]
+
 // The bridges over the East River, as their modules lay them: from one end
 // of the deck to the other, [x0, z0, x1, z1, width, kind].
 export const ways = [

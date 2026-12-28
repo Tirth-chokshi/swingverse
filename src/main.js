@@ -40,6 +40,7 @@ import {controlsPanel} from './game/input/guide.js'
 import {dancer} from './game/dances.js'
 import {atlas} from './game/routes/atlas.js'
 import {door} from './game/routes/plot.js'
+import {radius as tourRadius} from './game/routes/tours.js'
 import {free,ends,aim,landing,arrived,grounds} from './game/routes/travel.js'
 
 let canvas=document.getElementById('scene')
@@ -512,7 +513,22 @@ function realtime(ctx,game,wardrobe){
   // (courses/pick.js).
   const course=courseButton({open:()=>page('map')})
   ui.menu.dock(course.node)
-  ui.menu.offer(mapPanel({courses:{load:()=>import('./game/courses/pick.js'),host:{
+  const sightseeing={
+    get active(){return race.tour},
+    get ending(){return running()||!!courses?.racing},
+    choose(tour){
+      if(!state.paused||!roams()||!race.explore)return
+      // Only a deliberate switch from the Map page leaves a live course.
+      heard()
+      if(race.state==='run')attempts?.restart()
+      if(courses?.racing)courses.home()
+      card=0
+      race.explore(tour,game.motor)
+      resume()
+      if(tour)ui.say(race.tour.inside?'Leave the circle and come back':'Pass within '+tourRadius+' m at any height',3000)
+    }
+  }
+  ui.menu.offer(mapPanel({sightseeing,courses:{load:()=>import('./game/courses/pick.js'),host:{
     current:()=>courses?.current??null,main:()=>actions.mainCourse(),race:entry=>actions.pickCourse(entry),
     make:()=>actions.maker()}},look:()=>actions.look(),resume}),'map')
   // Controls: every control, for the device in use first.
@@ -531,7 +547,7 @@ function realtime(ctx,game,wardrobe){
     // and `all` turns its course off until the next restart.
     leave(all){
       if(race.state==='run')attempts?.restart()
-      if(all||race.state==='run')race.roam()
+      if(all||race.state==='run'||race.tour)race.roam()
     },
     // A published course races for its own board, on the city's results
     // card and leaderboard, and its finish comes up as the city's does.
@@ -583,6 +599,11 @@ function realtime(ctx,game,wardrobe){
   // What the race has said since the last frame.
   function heard(){
     for(let news;(news=race.poll());){
+      if(news.type==='visit'){
+        ui.say(news.last?news.tour+' complete · '+news.name:news.name+' visited',news.last?3800:2000)
+        ui.rumble?.(.2,.5,news.last?140:65)
+        continue
+      }
       attempts?.heard(news)
       radio?.hear(news)
       if(news.type==='start'){card=0;prize=[]}
@@ -634,7 +655,7 @@ function realtime(ctx,game,wardrobe){
     playing.show(!ui.hide)
     course.show(!ui.hide)
     radio?.show(!ui.hide)
-    course.name(courses?.title)
+    course.name(courses?.title||race.tour?.name)
     // A queued callback may predate a reset or resume.
     now=Math.max(now,prev)
     const elapsed=(now-prev)*.001

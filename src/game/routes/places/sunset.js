@@ -40,6 +40,11 @@ export const places = [
   ['West Slip',-562,-2,'sight',3]
 ]
 
+export const tours = [
+  {id:'el',name:'Along the El',stops:['Kiln Gardens','Clock Tower','Bell Slip']},
+  {id:'inland',name:'Into the mills',stops:['Raised Park','Inland El','The Mills']}
+]
+
 // The bridge's deck, the tram's cable and the elevated lines, from end to
 // end as the city builds them: [x0, z0, x1, z1, width, kind].
 export const ways = [

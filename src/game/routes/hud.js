@@ -71,6 +71,13 @@ const style = `
   letter-spacing:.015em;
 }
 .ink-route time.long {font-size:26px}
+.ink-route .tour-name {
+  grid-area:time / time / time / quill;
+  font:italic 800 18px/1.1 'Barlow Condensed',sans-serif;
+  white-space:normal;
+  max-width:170px;
+}
+.ink-route .tour-name:not([hidden])~:is(time,.quill) {display:none}
 .ink-route .quill {grid-area:quill;width:33px;height:22px;justify-self:end}
 .ink-route .leg, .ink-route .total {
   font:italic 800 15px/1.05 'Barlow Condensed',sans-serif;
@@ -107,8 +114,20 @@ const style = `
   clip-path:polygon(1% 8%,100% 0,99% 57%,100% 45%,99% 93%,12% 100%,15% 97%,0 100%);
 }
 .ink-route .note:empty {display:none}
+.ink-route .note.recovery {
+  font:italic 800 16px/1.05 'Barlow Condensed',sans-serif;
+  font-variant-numeric:tabular-nums;
+  background:var(--light);
+}
+@media(max-width:420px) {
+  .ink-route .note.recovery {font-size:14px;padding-inline:7px;white-space:normal;text-wrap:balance;max-width:108px}
+}
 /* With no split, the note takes the row by the time. */
 .ink-route .split[hidden]+.note {grid-row:1/span 2;align-self:center}
+/* On short narrow screens the map and clock already fill the top row. */
+@media (max-width:420px) and (max-height:479px) {
+  .ink-route .watch .note.recovery {grid-column:1;grid-row:3;max-width:none}
+}
 /* An upright phone: the clock under the map, at the same left edge. */
 @media (max-width:599px) and (min-height:480px) {
   .ink-route .watch {top:calc(var(--y0) + var(--map) + 8px);left:var(--x0)}
@@ -120,8 +139,8 @@ const style = `
   .ink-route time.long {font-size:29px}
   .ink-route .leg, .ink-route .total {font-size:16px}
 }
-/* The X card's frame: smaller, beside the smaller map, its note under it. */
-@media (max-height:300px) {
+/* Compact frames: smaller beside the map, with the note underneath. */
+@media (max-height:300px), (max-width:380px) and (max-height:479px) {
   .ink-route .face {min-width:124px;padding:5px 11px 6px 10px}
   .ink-route time {font-size:24px}
   .ink-route time.long {font-size:21px}
@@ -265,6 +284,7 @@ const markup = `<style>${style}</style>
     <div class="face">
       <span class="leg"></span>
       <span class="total" aria-live="polite"></span>
+      <span class="tour-name" role="status" hidden></span>
       <time role="timer"></time>
       <svg class="quill" viewBox="0 0 38 24" aria-hidden="true">
         <path fill="#39d7be" d="M4 9Q13 10 16 17Q9 16 7 13L13 14Q6 12 4 9M22 17Q25 11 34 9L27 14L32 13Q26 17 22 17M12 18L16 19L12 20Z M21 19L27 18L25 20Z"/>
@@ -313,9 +333,15 @@ export const timed = ({state}) => state==='run' || state==='done' || state==='le
 // free roam was reached (a finish, Go here, a run called off, a teleport).
 export const mapped = ({state}) => state!=='done'
 
+export function recoveryNote(index,{gap,side}) {
+  const metres=gap<1 ? '<1' : String(Math.round(gap))
+  return 'Missed '+(index+1)+' · '+metres+' m '+side
+}
+
 function note(run) {
   const {state,mark,elapsed,best}=run
   if (state==='left') return 'Free roam'
+  if (run.nearMiss) return recoveryNote(mark,run.nearMiss)
   if (state==='run' && run.t-run.missed < 2.5 && run.missed > run.passed) return 'Missed: turn back'
   if (state==='run' && mark<=1 && elapsed<4) return best ? 'Best  '+time(best.at(-1)) : 'Hit the checkpoints'
   return ''
@@ -330,6 +356,7 @@ export function hud(blocks,water,north) {
   const get = s=>root.querySelector(s)
   const watch=get('.watch'),leg=get('.leg'),total=get('.total'),timer=get('time'),caption=get('.note')
   const split=get('.split'),hint=get('.hint')
+  const place=get('.tour-name')
   const named=get('.hint .city')
   const calm=matchMedia('(prefers-reduced-motion: reduce)')
   let fade=0
@@ -394,7 +421,7 @@ export function hud(blocks,water,north) {
     // picture's height. Big and in plain sight, it needs no marker. Small,
     // far, or behind a building, a chevron and the distance sit over it.
     const size=(target.r||0)*projection[5]/Math.max(.001,-local.z)
-    const seen=!motor || motor.cast(camera.position,point,.03)>d-.4
+    const seen=!target.r || !motor || motor.cast(camera.position,point,.03)>d-.4
     // On the summit the tag stays on the first one and says how far down
     // it is, so it reads as a dive and not as a target up in the sky.
     tip.hidden=!ready && inView && seen && size>.14
@@ -430,7 +457,8 @@ export function hud(blocks,water,north) {
     ghost.style.display=inView?'':'none'
     if (!inView) arrow.style.transform='rotate('+Math.atan2(y,x*camera.aspect)+'rad)'
     clear()
-    const meters=motor ? motor.position.distanceTo(point) : d
+    const meters=!motor ? d : target.r ? motor.position.distanceTo(point) :
+      Math.hypot(motor.position.x-point.x,motor.position.z-point.z)
     const drop=motor ? Math.round(motor.position.y-point.y) : 0
     text(range,ready && drop>20 ? '\u2193 '+drop+' m' : Math.round(meters)+' m')
   }
@@ -440,7 +468,13 @@ export function hud(blocks,water,north) {
     root.hidden=false
     const {state,mark,elapsed,course,best,legs,splits,t,passed}=run
     const racing=timed(run)
-    watch.hidden=!racing
+    const tour=run.tour
+    watch.hidden=!racing && !tour
+    if (place.hidden !== !tour) {
+      place.hidden=!tour
+      root.setAttribute('aria-label',tour?'Landmark tour':'Race')
+      if (tour) hint.classList.remove('fading')
+    }
     if (run.hint) {
       const name=run.named?.() || cityName()
       text(named,name)
@@ -450,8 +484,8 @@ export function hud(blocks,water,north) {
     if (hint.hidden!==!run.hint) {
       hint.hidden=!run.hint
       clearTimeout(fade)
-      hint.classList.toggle('fading',!run.hint && !calm.matches)
-      if (!run.hint) fade=setTimeout(()=>hint.classList.remove('fading'),650)
+      hint.classList.toggle('fading',!run.hint && !tour && !calm.matches)
+      if (!run.hint && !tour) fade=setTimeout(()=>hint.classList.remove('fading'),650)
     }
     if (state==='ready') arrival=passed
     // The map in every state but the results: the course on it on the
@@ -460,7 +494,16 @@ export function hud(blocks,water,north) {
     const shows=mapped(run)
     map.canvas.hidden=!shows
     root.classList.toggle('mapped',shows)
-    if (shows) map.draw(run,camera,t,!run.roaming && (state==='ready' || state==='run'),others)
+    if (shows) map.draw(run,camera,t,tour?.next ?? (!run.roaming && (state==='ready' || state==='run')),others)
+    if (tour) {
+      text(place,tour.next.name)
+      text(leg,tour.inside?'Leave & return':'Landmarks')
+      text(total,tour.index+' / '+tour.points.length)
+      split.hidden=true
+      text(caption,'')
+      guide(camera,run.destination,run.motor)
+      return
+    }
     if (!racing) { guide(camera,state==='ready' ? course[mark] : null,run.motor,state==='ready'); return }
     const done=state==='done'
     text(leg,done ? (run.record?'New best':'Finish') : (legs.find(l=>l.end>=mark)||legs.at(-1)).name)
@@ -479,6 +522,7 @@ export function hud(blocks,water,north) {
       split.classList.toggle('behind',delta>0)
       text(split,gap(delta))
     }
+    caption.classList.toggle('recovery',!!run.nearMiss)
     text(caption,note(run))
     guide(camera,state==='run' ? course[mark] : null,run.motor)
   }

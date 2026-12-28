@@ -15,11 +15,10 @@ import { band, colours } from './minimap.js'
 import { project, unproject, matrix, fit, keep, zoom, pan, named, place, ranks, measureBar, runs, onward, squares, CELL, mapKey, goWords, howWords } from './plot.js'
 import { mapName, cityName } from '../../map.js'
 import { perf } from '../../perf.js'
+import { placesFor, radius } from './tours.js'
 
 const { paper, ink, cool, ground, river, arrow, roofs } = colours
 const sun = '#ffbd75', green = '#3b5e55', deck = '#8d84ad', rail = '#6f6390'
-// The names, one module for each city, fetched when its map first opens.
-const lists = { manhattan:()=>import('./places/manhattan.js'), sunset:()=>import('./places/sunset.js') }
 // Pixels of plan the city gets at most, and on the low graphics tier; the closest view.
 const PLAN = 2.4e6, PLAN_LOW = 1.2e6, CLOSEST = 2
 // The buildings drawn as outlines at most.
@@ -96,7 +95,7 @@ export function atlas({ host, view, race, routes=()=>race, camera, motor, low=fa
     const chart = race.chart()
     perf.span('map footprints',began)
     const [names,shapes] = await Promise.all([
-      lists[mapName]?.().catch(()=>null) ?? null,
+      placesFor(mapName).catch(()=>null),
       chart.land ? chart.land().catch(()=>null) : null
     ])
     const waited = perf.now()
@@ -328,6 +327,16 @@ export function atlas({ host, view, race, routes=()=>race, camera, motor, low=fa
     const s = fresh || !v ? first : Math.max(v.s,first)
     v = keep({x:p.x,z:p.z,s,width,height,north:plan.north},box,limits)
   }
+  // Open with the player and all stops in view. The locate button still
+  // returns to the player's neighbourhood.
+  function overview(tour) {
+    const points = [motor.position,...tour.points]
+    const xs = points.map(p=>p.x), zs = points.map(p=>p.z)
+    const bounds = [Math.min(...xs)-radius,Math.min(...zs)-radius,Math.max(...xs)+radius,Math.max(...zs)+radius]
+    const [x0,z0,x1,z1] = bounds
+    const s = fit(bounds,plan.north,v.width,v.height,Math.min(52,v.height*.15,v.width*.15))
+    v = keep({...v,x:(x0+x1)/2,z:(z0+z1)/2,s},box,limits)
+  }
   // From the whole city, a little smaller, to the streets close up.
   function reach(width,height) {
     const whole = fit(box,plan.north,width,height)
@@ -454,6 +463,10 @@ export function atlas({ host, view, race, routes=()=>race, camera, motor, low=fa
     const taken = [[0,0,46,46],[size[0]-58,size[1]-170,size[0],size[1]],[0,size[1]-40,150,size[1]]]
     const [px,py] = project(v,motor.position.x,motor.position.z)
     taken.push([px-13,py-13,px+13,py+13])
+    for (const p of routes().tour?.points ?? []) {
+      const [x,y] = project(v,p.x,p.z)
+      taken.push([x-12,y-12,x+12,y+12])
+    }
     const placed = place(list,v,measure,{taken,player:[px,py]})
     const speed = calm.matches ? Infinity : 5
     let fading = false
@@ -521,9 +534,41 @@ export function atlas({ host, view, race, routes=()=>race, camera, motor, low=fa
     })
   }
 
+  // Tours have no prescribed line. The gold circle is the current stop.
+  function landmarks(tour) {
+    c.save()
+    c.font = '800 14px Barlow,sans-serif'
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    if ('letterSpacing' in c) c.letterSpacing = '0px'
+    tour.points.forEach((p,i)=>{
+      const [x,y] = project(v,p.x,p.z), here = i === tour.index, done = i < tour.index
+      if (here) {
+        c.beginPath()
+        c.arc(x,y,Math.max(14,radius*v.s),0,2*Math.PI)
+        c.fillStyle = 'rgba(255,189,117,.24)'
+        c.fill()
+        c.strokeStyle = sun
+        c.lineWidth = 2
+        c.stroke()
+      }
+      c.beginPath()
+      c.arc(x,y,10,0,2*Math.PI)
+      c.fillStyle = here ? sun : done ? cool : paper
+      c.fill()
+      c.strokeStyle = ink
+      c.lineWidth = 2
+      c.stroke()
+      c.fillStyle = ink
+      c.fillText(done ? '✓' : String(i+1),x,y)
+    })
+    c.restore()
+  }
+
   // The race's way: a dashed line from the start through every checkpoint,
   // the next one bright, those passed faint. Faint all over in free roam.
   function course() {
+    if (routes().tour) return landmarks(routes().tour)
     const now = routes(), {course:rings,start} = now.way ?? race.chart()
     const racing = now.state === 'ready' || now.state === 'run'
     const points = [project(v,start.x,start.z),...rings.map(r=>project(v,r.x,r.z))]
@@ -689,7 +734,8 @@ export function atlas({ host, view, race, routes=()=>race, camera, motor, low=fa
     const ending = roam && !!trip?.ends?.()
     bar.querySelector('[data-go="yes"] span').textContent = goWords(ending)
     const kind = device()
-    how.textContent = howWords(roam,ending,kind)
+    const tour = routes().tour
+    how.textContent = tour ? 'Next · '+tour.next.name+' · Go here stops the tour' : howWords(roam,ending,kind)
     how.classList.toggle('only',!roam)
     // The card takes the keys (+, -, the arrows), with no ring on the map.
     host.focus({preventScroll:true})
@@ -705,6 +751,7 @@ export function atlas({ host, view, race, routes=()=>race, camera, motor, low=fa
       if (host.hidden) return
     }
     home(!v)
+    if (tour && v) overview(tour)
     drawn = 0
     ask()
   }

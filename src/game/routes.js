@@ -3,6 +3,7 @@ import { course as chosen } from './routes/chosen.js'
 import { columns } from './routes/columns.js'
 import { spheres } from './routes/spheres.js'
 import { hud } from './routes/hud.js'
+import { recovery } from './routes/recovery.js'
 import { footprints } from './routes/minimap.js'
 import { snapshot } from './routes/share.js'
 import { startOrb, inside as inOrb } from './courses/start.js'
@@ -63,7 +64,9 @@ export function createRoutes(ctx, own = chosen) {
   // Free roam after a finish: no course at all until a restart.
   // `hint`: the title card is up, from the page's load or a change of
   // course. `named`: the course's name for it, or none for the city's.
-  const run = {course,legs,state:'idle',hint:own.titled !== false,named:own.named ?? null,roaming:false}
+  const hint = recovery()
+  const run = {course,legs,state:'idle',hint:own.titled !== false,named:own.named ?? null,roaming:false,
+    get nearMiss(){return this.state === 'run' ? hint.read(this.t) : null}}
   // The city's footprints for the map, while its shapes are still here,
   // and where its water is. A city kept whole keeps them for a later course.
   const blocks = ctx.towers ? footprints(around(ctx.towers,plan,start)) : (ctx.footprints ??= footprints(ctx.shapes))
@@ -75,10 +78,26 @@ export function createRoutes(ctx, own = chosen) {
   let trail = ctx.scene ? marks() : undefined, panel, orb, best, moved = false, away = 0, shown = 0
   let result = null, frame = null, framed = false
   const news = []
+  // Sightseeing uses free roam, with its own marker and no race clock.
+  const destination = {point:new Vector3(),r:0}
+  function aimAtStop(p) {
+    const {x,z} = run.tour.next
+    destination.point.set(x,p.y+1,z)
+  }
+  function explore(tour,motor) {
+    roam()
+    run.hint = false
+    run.motor = motor
+    if (!tour) return
+    run.tour = tour.start(motor.position)
+    run.destination = destination
+    aimAtStop(motor.position)
+  }
 
   function clear(state='idle') {
+    hint.clear()
     Object.assign(run,{state,mark:0,t:run.t||0,elapsed:0,passed:-Infinity,left:-Infinity,missed:-Infinity,
-      splits:[],best,record:false,motor:null})
+      splits:[],best,record:false,motor:null,tour:null,destination:null})
     away = 0
   }
 
@@ -123,7 +142,11 @@ export function createRoutes(ctx, own = chosen) {
       const dx = p.x-last.x, dy = p.y-last.y, dz = p.z-last.z
       const d2 = dx*dx+dy*dy+dz*dz
       const s = d2 ? Math.max(0,Math.min(1,-(ax*dx+ay*dy+az*dz)/d2)) : 1
-      return Math.hypot(ax+dx*s,ay+dy*s,az+dz*s) <= ring.r+margin ? s : -1
+      const y = ay+dy*s, distance = Math.hypot(ax+dx*s,y,az+dz*s)
+      const reach = ring.r+margin
+      if (distance <= reach) return s
+      hint.observe(run.t,reach,distance,y,d2 > 0,s > 0)
+      return -1
     }
     if (ring.kind === 'ring') {
       // The body's middle is a metre above its feet.
@@ -184,7 +207,18 @@ export function createRoutes(ctx, own = chosen) {
     run.motor = motor
     // The first move of the page's play takes the title card away.
     if (run.hint && input && (input.x || input.y || input.jump || input.grip || input.dive)) run.hint = false
-    if (run.roaming) return last.copy(p)
+    if (run.roaming) {
+      if (run.tour) {
+        const visit = run.tour.visit(p)
+        if (visit) {
+          news.push(visit)
+          ctx.flourish?.('burst',p,visit.last ? 1.3 : .8)
+          if (visit.last) run.tour = run.destination = null
+        }
+        if (run.tour) aimAtStop(p)
+      }
+      return last.copy(p)
+    }
     if (!moved) {
       last.copy(p)
       moved = true
@@ -208,6 +242,7 @@ export function createRoutes(ctx, own = chosen) {
       const ring = course[run.mark]
       const s = passing(ring,p,motor)
       if (s >= 0 && s <= 1) {
+        hint.clear()
         run.splits.push(Math.max((run.splits.at(-1)||0)+1,Math.round((run.elapsed-dt*(1-s))*100)))
         run.passed = t
         run.mark++
@@ -285,7 +320,8 @@ export function createRoutes(ctx, own = chosen) {
     trail = panel = orb = null
   }
 
-  return {reset,roam,retitle,step,draw,painted,poll,dispose,chart,
+  return {reset,roam,explore,retitle,step,draw,painted,poll,dispose,chart,
+    get tour(){return run.tour},
     // The start and the checkpoints, for the big map to draw.
     way:{start,course},
     get roaming(){return run.roaming},
@@ -294,6 +330,7 @@ export function createRoutes(ctx, own = chosen) {
     get active(){return run.state === 'run' || run.state === 'done'},
     get ready(){return run.state === 'ready'},
     get mark(){return run.mark},
+    get nearMiss(){return run.nearMiss},
     // The run's own clock, in seconds: game time since the roof was left.
     get elapsed(){return run.elapsed},
     get finished(){return run.state === 'done'},
@@ -302,5 +339,5 @@ export function createRoutes(ctx, own = chosen) {
     get best(){return best ??= savedBest(key,length)},
     // The point on the next column's axis at the player's height, while a
     // run is on. The same vector every frame; read only.
-    get target(){return (run.state === 'run' || run.state === 'ready') && course[run.mark] ? course[run.mark].point : null}}
+    get target(){return run.destination?.point ?? ((run.state === 'run' || run.state === 'ready') && course[run.mark] ? course[run.mark].point : null)}}
 }

@@ -109,7 +109,8 @@ export function minimap(parent,blocks,water,north=[0,1]) {
   // Where the others are, x and z of each, read anew at each redraw.
   const spots = new Float32Array(crowd*2)
 
-  // Without marks, only the plan, the player and north: no checkpoints.
+  // Without marks, only the plan, the player and north. For a tour the
+  // next place is also the redraw key, so the arrow updates immediately.
   // `others`, if any, is the crowd: `spots(into)` writes x and z of every
   // other player into the array and returns how many (crowd/index.js).
   function draw(run,camera,now,marks=true,others=null) {
@@ -177,8 +178,8 @@ export function minimap(parent,blocks,water,north=[0,1]) {
     }
     // The checkpoint to reach, bright, and once one is passed the one after
     // it, small and faint. Held on the rim when far. No line of the course.
-    if (marks && state !== 'idle') for (let j=mark>0?1:0;j>=0;j--) {
-      const ring = course[mark+j]
+    if (marks && (run.tour || state !== 'idle')) for (let j=!run.tour && mark>0?1:0;j>=0;j--) {
+      const ring = run.tour?.next ?? course[mark+j]
       if (!ring) continue
       const dot = j ? 3 : 5.5
       let x = sx(ring.x,ring.z)-r, y = sy(ring.x,ring.z)-r
@@ -193,8 +194,8 @@ export function minimap(parent,blocks,water,north=[0,1]) {
         c.lineTo(r+x+Math.cos(a+2.3)*w,r+y+Math.sin(a+2.3)*w)
         c.lineTo(r+x+Math.cos(a-2.3)*w,r+y+Math.sin(a-2.3)*w)
         c.closePath()
-      } else c.arc(r+x,r+y,Math.max(dot,ring.r*k/scale)*scale,0,2*Math.PI)
-      c.fillStyle = cool
+      } else c.arc(r+x,r+y,Math.max(dot*scale,(ring.r||0)*k),0,2*Math.PI)
+      c.fillStyle = run.tour ? '#ffbd75' : cool
       c.fill()
       // A dark ring keeps it apart from the gold towers and the water.
       c.globalAlpha = j ? .8 : 1

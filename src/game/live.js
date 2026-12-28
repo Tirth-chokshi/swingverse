@@ -1,5 +1,6 @@
 import { cities, mapName, chooseMap } from '../map.js'
 import { icon, head } from './input/ink.js'
+import { toursFor } from './routes/tours.js'
 
 // Multiplayer, the first button of the top-right row: two people, the word
 // and how many are playing right now, a red dot and the number. It asks the
@@ -366,7 +367,7 @@ export function courseButton({open, current = mapName} = {}) {
 // {code, id}, or null on the city's own), main() (the city's own course),
 // race(course), make()}}. `choose`: off to the other city, on its own
 // course. `look()`: the big map. `resume()`: back to the game.
-export function mapPanel({courses, look, resume, current = mapName, choose = chooseMap}) {
+export function mapPanel({courses, sightseeing, look, resume, current = mapName, choose = chooseMap}) {
   const here = cities.find(c=>c.name === current) ?? cities[0]
   const node = document.createElement('div')
   node.className = 'map-page'
@@ -375,6 +376,7 @@ export function mapPanel({courses, look, resume, current = mapName, choose = cho
   const body = `<div class="go">`+
     `<button type="button" class="view" data-act="view" aria-keyshortcuts="N">${icon('map')}<span>View map</span><kbd>N</kbd></button>`+
     `<button type="button" class="build" data-act="make">${icon('brick')}<span>Course Builder</span></button></div>`+
+    `<section class="tours" aria-label="Landmark tours" hidden></section>`+
     `<div class="courses" role="menu" aria-label="Courses"><h3>Main courses</h3>${cities.map(c=>
       `<button type="button" class="row" role="menuitemradio" data-city="${c.name}" aria-checked="false">`+
       `<span class="rank">★</span><span class="what"><span class="name"></span><span class="by">Default</span></span>`+
@@ -383,6 +385,36 @@ export function mapPanel({courses, look, resume, current = mapName, choose = cho
   for (const c of cities) node.querySelector(`[data-city="${c.name}"] .name`).textContent = c.label
   const list = node.querySelector('.courses'), community = node.querySelector('.community')
   let back = () => {}, close = () => {}, picker = null
+  const trips = node.querySelector('.tours')
+  let loading = null, tours = [], confirm = null
+
+  function showTours() {
+    const active = sightseeing.active
+    trips.innerHTML = '<h3>Landmark tours <small>Free roam · No timer</small></h3>'+tours.map(tour=>{
+      const on = active?.id === tour.id, asking = confirm === tour
+      const count = on ? active.index : tour.count
+      const next = tour.points[count % tour.points.length]
+      const action = asking ? 'Confirm' : on ? 'Stop' : tour.complete ? 'Replay' : count ? 'Resume' : 'Start'
+      const goal = asking ? 'End your run for this tour?' : (on || count && !tour.complete ? 'Next' : 'First')+' · '+next.name
+      return `<button type="button" data-tour="${tour.id}" class="${on?'active':asking?'confirm':''}">
+        <span class="visited">${count}/${tour.points.length}</span>
+        <span><strong>${tour.name}</strong><small>${goal}</small></span>
+        <b>${action}</b></button>`
+    }).join('')
+  }
+
+  trips.addEventListener('click',e=>{
+    const button = e.target.closest('[data-tour]')
+    if (!button) return
+    const tour = tours.find(t=>t.id === button.dataset.tour)
+    if (sightseeing.ending && confirm !== tour) {
+      confirm = tour
+      showTours()
+      trips.querySelector('.confirm').focus({preventScroll:true})
+      return
+    }
+    sightseeing.choose(sightseeing.active?.id === tour.id ? null : tour)
+  })
 
   function open(panel, done, from = 'menu', shut = done) {
     back = done
@@ -390,8 +422,23 @@ export function mapPanel({courses, look, resume, current = mapName, choose = cho
     // The head again, with an X where it was opened straight from play.
     node.querySelector('header').outerHTML = head('map-title','Map',from === 'play')
     const now = courses?.host.current() ?? null
-    for (const row of list.querySelectorAll('[data-city]')) row.setAttribute('aria-checked',String(!now && row.dataset.city === here.name))
+    for (const row of list.querySelectorAll('[data-city]')) row.setAttribute('aria-checked',String(!now && !sightseeing?.active && row.dataset.city === here.name))
     panel.append(node)
+    if (sightseeing) {
+      confirm = null
+      trips.hidden = false
+      if (tours.length) showTours()
+      else {
+        trips.textContent = 'Loading landmark tours…'
+        loading ??= toursFor(here.name).then(ready=>{
+          tours = ready
+          showTours()
+        }).catch(()=>{
+          loading = null
+          trips.textContent = 'Tours unavailable. Reopen Map to retry.'
+        })
+      }
+    }
     if (courses) {
       picker ??= courses.load().then(m=>m.picker(community,courses.host,()=>resume?.())).catch(()=>{ picker = null })
       picker.then(p=>{ if (node.isConnected && p) p.open() })

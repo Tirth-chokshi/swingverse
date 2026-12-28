@@ -311,7 +311,7 @@ async function desktop(){
   assert.equal((await peek()).mark,2)
 
   // Fly past the next ring outside its rim: the miss is called at once.
-  // A sphere counts from any side, so there is no miss to call.
+  // Spheres have a local cue after a sustained departure (recovery.test.mjs).
   const [x,ry,z,r,kind]=rings[2],[nx,nz]=facing(2),wide=r+12
   if(kind==='ring'){
     await warp([x-nx*20-nz*wide,ry,z-nz*20+nx*wide],[nx*3,0,nz*3])

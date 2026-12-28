@@ -18,6 +18,26 @@
 .ink-controls .map-page .go svg {width:20px;height:20px;flex:none}
 .ink-controls .map-page .go span {overflow:hidden;text-overflow:ellipsis}
 .ink-controls .map-page .go kbd {font-size:11px;padding:1px 4px;min-width:0}
+.ink-controls .tours {margin:12px 0 4px;font-size:14px}
+.ink-controls .tours h3 {
+  display:flex;align-items:center;justify-content:space-between;margin:0 0 6px;
+  font:italic 800 15px/1.2 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.04em;
+}
+.ink-controls .tours h3 small {font-size:12px;color:#73444b}
+.ink-controls .tours button {
+  display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px;width:100%;
+  text-align:left;padding:8px;color:var(--sheet);background:var(--night);border-radius:4px;
+}
+.ink-controls .tours button+button {margin-top:4px}
+.ink-controls .tours button:hover {background:#393250}
+.ink-controls .tours button:focus-visible {outline:2px solid var(--pop);outline-offset:1px}
+.ink-controls .tours button.active {box-shadow:inset 4px 0 #47d8c7}
+.ink-controls .tours :is(strong,button small) {display:block;line-height:1.16;font-size:15px;white-space:normal}
+.ink-controls .tours button small {font-size:13px;margin-top:2px;color:#e0d6ef}
+.ink-controls .tours :is(.visited,b) {font:italic 800 16px/1 'Barlow Condensed',sans-serif;text-transform:uppercase}
+.ink-controls .tours .visited {color:#65e6d2;text-align:center;font-variant-numeric:tabular-nums}
+.ink-controls .tours b {padding:6px 8px;background:var(--sun);color:var(--ink);border-radius:3px}
+.ink-controls .tours .confirm b {background:#ff9982}
 .ink-controls .map-page .courses {display:flex;flex-direction:column;margin:0 -6px}
 .ink-controls .map-page .courses h3 {
   margin:12px 6px 4px;

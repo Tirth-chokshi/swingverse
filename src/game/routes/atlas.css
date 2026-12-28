@@ -19,6 +19,7 @@
 .ink-controls .atlas header {margin:0;padding-bottom:12px}
 .ink-controls .atlas h2 {font-size:36px}
 .ink-controls .atlas header button {min-height:42px;gap:8px}
+.ink-controls .atlas header button.close {width:auto;padding:0 12px}
 .ink-controls .atlas header button svg {width:15px;height:15px}
 .ink-controls .atlas header kbd {margin-left:2px;padding:2px 5px 1px;color:var(--ink);background:var(--sun)}
 .ink-controls .atlas .sheet {
@@ -112,4 +113,7 @@
   .ink-controls .atlas header {padding-bottom:9px}
   .ink-controls .atlas .sheet {margin-top:8px}
   .ink-controls .atlas .how {margin-top:7px;font-size:13px}
+}
+@media (max-width:379px) {
+  .ink-controls .atlas header button.close span {display:none}
 }
