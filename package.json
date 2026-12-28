@@ -13,8 +13,6 @@
     "sound": "node scripts/sound/record.mjs",
     "build": "vite build",
     "dev": "npm run build && npm run preview --",
-    "build:playground": "vite build --mode playground --config scripts/playground/vite.config.js",
-    "playground": "npm run build:playground && vite preview --mode playground --config scripts/playground/vite.config.js",
     "preview": "node scripts/serve.mjs",
     "test": "npm run test:activity && vite build --mode test && node test/browser.mjs --local",
     "test:activity": "node --test \"test/*.test.mjs\"",

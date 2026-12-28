@@ -56,7 +56,7 @@ const live=proof&&params.has('live')
 // The radio, the game's music (radio/index.js), loads once play begins;
 // ?radio=0 leaves it out, as a capture does, and the score is the music.
 // ?radio=1 brings it into a capture, to see where it sits.
-const tuner=import.meta.env.MODE!=='playground' && (params.get('radio')==='1'||params.get('radio')!=='0'&&!proof)
+const tuner=params.get('radio')==='1'||params.get('radio')!=='0'&&!proof
 let lost=false,again=false,refused='silent'
 // Everyone else in the city, once joined (crowd/): left at once when the
 // graphics are lost, so a page that reloads to get them back is one player.

@@ -6,7 +6,7 @@ import { cityName } from '../../map.js'
 const W = 1200, H = 630
 const face = "'Barlow Condensed',sans-serif"
 // A shared run always points at the game's own address, from wherever it was played.
-const home = __SITE__ ?? {origin:location.origin,title:'Swingverse'}
+const home = __SITE__
 export const site = new URL(home.origin).host
 export const link = home.origin+'/'
 export const words = result => 'I ran the '+course.title+' in '+cityName()+' in '+time(result.time)+'. Can you beat it?'
