@@ -1,0 +1,5 @@
+/* Only show controls available in the single-player playground. */
+.ink-controls :is(.ink-live,[data-panel="crowd"],[data-do="toggleMusic"],[data-do="toggleSound"]) {display:none!important}
+.map-page .community {display:none}
+.ink-city .chip .name::after {content:" · Tours";color:#ffbd75}
+@media(max-width:640px){.ink-city .chip .name::after {content:""}}

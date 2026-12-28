@@ -5,7 +5,7 @@ import {loadPack} from './delivery.js'
 import {perf} from './perf.js'
 import {capped,sized} from './render/budget.js'
 
-async function painting(name,bytes,map=new Texture(),share=1){
+export async function painting(name,bytes,map=new Texture(),share=1){
   // ImageBitmap applies the UV flip at decode time. Sample the painting's
   // display RGB and straight alpha directly in the scene shaders.
   let image=await createImageBitmap(new Blob([bytes],{type:'image/webp'}),{

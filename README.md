@@ -87,6 +87,19 @@ The pill at the top right names the course raced now: the city's name on the cit
 - **Vite** builds the client. The paintings ([`art/`](art)) and the character are packed into one binary scene file.
 - **Cloudflare Worker** ([`worker/`](worker)) serves the build. Scene blocks are sent only to same-origin POSTs and encrypted per request with ephemeral ECDH and AES-GCM ([`src/delivery.js`](src/delivery.js)). It also accepts optional, anonymous play counts (see [Play counts](#play-counts)).
 
+## Play the feature branch locally
+
+With Node 24 and a WebGL 2 browser, you can play both cities using the files in this checkout.
+
+```sh
+npm ci
+npm run playground
+```
+
+Open the local address Vite prints. Choose the city name at the top right, then **Landmark tours → Start**. Press **F** to face a stop, **W** to move, **Space** to jump, and hold **E** to swing. **N** opens the numbered map. **R** returns you to the race, where a close miss shows a short correction. Select the other city under **Main courses** to switch.
+
+The playground runs the normal city builders, motor and routes with a simplified courier animated from the crowd's joint samples. It is single-player and silent, with local progress and no online boards or community feed. Rebuild after edits by restarting `npm run playground`. The full game uses the separate build below.
+
 ## Build it yourself
 
 You need Node 24, npm, FFmpeg with `libmp3lame`, and a browser with hardware-accelerated WebGL 2. To build the character you also need Blender 5.2 and ImageMagick.
